@@ -5,7 +5,7 @@ A reproducible benchmark for **selective KV-cache recovery** in external-KV serv
 missing, and compares two policies on the same trace:
 
 - **recompute** — discard the missing prefix and recompute the affected positions;
-- **repair** — restore only the missing span from the external store and continue.
+- **repair** — recompute only the missing span, reuse verified KV, and continue.
 
 The benchmark is intentionally policy-agnostic. A backend adapter connects it to a
 patched vLLM/vLLM-Ascend stack, a plain vLLM server, or the CPU-only mock backend used
@@ -97,6 +97,8 @@ The defaults in `experiments/exp1-slo-campaign/config.yaml` are the measured one
 See [docs/experiment-1.md](docs/experiment-1.md) for the exact protocol and
 [docs/reproducibility.md](docs/reproducibility.md) for the evidence chain.
 
+For a quick real comparison, see [Repeat only 128K High](experiments/exp1-slo-campaign/README.md#repeat-only-128k-high).
+
 ## RFC figures (all six, one command)
 
 The six Ascend RFC Experiment-1 figures are generated from a benchmark run, not from
@@ -152,4 +154,4 @@ The repository keeps those boundaries explicit and labels exploratory results ac
 
 ## Licence
 
-Apache-2.0. See `LICENSE` (add the licence text before publishing).
+Apache-2.0. See [LICENSE](LICENSE).

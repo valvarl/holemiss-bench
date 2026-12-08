@@ -138,11 +138,13 @@ def _plot_series(np, ax, points, metric, scale=1, spread=False, x_values=None, i
     x = np.arange(len(labels)) if x_values is None else np.asarray(x_values)
     series = [NO_FAULT, *POLICIES] if include_no_fault else POLICIES
     for arm, _, color, marker, style in series:
-        rows = [points[key].loc[arm] for key in labels]
-        y = np.array([row[metric] for row in rows]) / scale
+        rows = [points[key].loc[arm] if arm in points[key].index else None for key in labels]
+        if all(row is None for row in rows):
+            continue
+        y = np.array([row[metric] if row is not None else np.nan for row in rows]) / scale
         if spread:
-            low = np.array([row.ttft_min for row in rows]) / scale
-            high = np.array([row.ttft_max for row in rows]) / scale
+            low = np.array([row.ttft_min if row is not None else np.nan for row in rows]) / scale
+            high = np.array([row.ttft_max if row is not None else np.nan for row in rows]) / scale
             ax.errorbar(x, y, yerr=(y - low, high - y), fmt="none", ecolor=color,
                         alpha=0.45, elinewidth=1, capsize=3)
         ax.plot(x, y, color=color, marker=marker, linestyle=style, lw=1.6,
@@ -171,17 +173,20 @@ def _add_value_rows(np, ax, points, metric, scale, decimals, labels, shared_cont
         rows = [rows[0], ("Repair / no fault", "0.25", ("HR", "H2"))]
     for row, (name, color, arms) in enumerate(rows):
         offset = -24 - 12 * row
+        if not any(arm in values.index for values in points.values() for arm in arms):
+            continue
         for x, values in enumerate(points.values()):
-            try:
-                formatted = ["%." + str(decimals) + "f" % (values.loc[arm, metric] / scale) for arm in arms]
-            except KeyError:
+            formatted = [f"{values.loc[arm, metric] / scale:.{decimals}f}"
+                         for arm in arms if arm in values.index]
+            if not formatted:
                 continue
             value = " / ".join(dict.fromkeys(formatted))
             ax.annotate(value, (x, 0), xycoords=ax.get_xaxis_transform(),
                         xytext=(0, offset), textcoords="offset points", ha="center", va="top",
                         fontsize=9, color=color, annotation_clip=False)
         if labels:
-            name = {("HR",): "Repair", ("H2",): "No fault"}.get(arms, name)
+            present = tuple(arm for arm in arms if any(arm in values.index for values in points.values()))
+            name = {("HR",): "Repair", ("H2",): "No fault"}.get(present, name)
             ax.annotate(name, (0, 0), xycoords="axes fraction", xytext=(-3, offset),
                         textcoords="offset points", ha="right", va="top", fontsize=9,
                         color=color, annotation_clip=False)

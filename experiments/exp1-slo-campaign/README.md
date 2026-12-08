@@ -24,3 +24,20 @@ BACKEND=asyncllm ./run.sh --matrix all --out runs/exp1
 ```
 
 Environment for real runs: `HOLEMISS_MODEL` and `HOLEMISS_FAULT_DIR`; the runtime must implement the fault contract.
+
+## Repeat only 128K High
+
+From the repository root, preview the faulted R/HR slice, then run it on the target
+Ascend stack:
+
+```bash
+slice=(--config experiments/exp1-slo-campaign/config.yaml --matrix main
+       --profile qwen32b-128k --load high --arm R --arm HR)
+holemiss-bench plan exp1 "${slice[@]}"
+holemiss-bench run exp1 "${slice[@]}" --backend asyncllm --out runs/exp1-128k-high
+holemiss-bench figures --input runs/exp1-128k-high --out figures/exp1-128k-high
+```
+
+The plan should show two cells and ten measured windows. Include `--arm H1 --arm H2`
+for the matched no-fault controls. Install `.[plot]` to generate figures; panels
+that require other cells are marked as unavailable.
