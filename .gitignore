@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Benchmark outputs (large, machine-specific)
+runs/
+results/
+*.jsonl
+*.log
+.holemiss/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

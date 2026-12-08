@@ -1,0 +1,96 @@
+# Experiment 3 — break-even and corner cases.
+# One 128-token missing span at increasing distance from the end of the cached prefix.
+# The break-even ratio is recompute TTFT / repair TTFT (1.0 = tie).
+name: exp3-break-even
+kind: exp3
+description: Tail-distance break-even scan for one 128-token hole.
+
+backend:
+  kind: asyncllm
+  model: ${HOLEMISS_MODEL:-Qwen/Qwen3-32B}
+  tokenizer: ${HOLEMISS_MODEL:-Qwen/Qwen3-32B}
+  tensor_parallel_size: 8
+  max_model_len: 131072
+  gpu_memory_utilization: 0.9
+  max_num_seqs: 8
+  max_num_batched_tokens: 8192
+  layout: LBNHC
+  graph_mode: FULL
+  graph_config: smallbucket
+  async_scheduling: true
+  load_async: true
+  kv_connector: AscendStoreConnector
+  mooncake:
+    protocol: ascend
+    segment: 3GB
+    ssd_offload: false
+  engine_args: {}
+  fault:
+    kind: external_dir
+    directory: ${HOLEMISS_FAULT_DIR:-.holemiss/faults}
+    ack_timeout_s: 30
+
+window:
+  warmup_windows: 1
+  measured_windows: 5
+  arrival_span_s: 55.0
+  t_x_s: 40.0
+  fault_lead_s: 1.0
+  drain_timeout_s: 900.0
+  seed: 20261126
+
+slo:
+  qwen32b-32k: { ttft_ms: 3600.0, tpot_ms: 135.0 }
+  qwen32b-64k: { ttft_ms: 4400.0, tpot_ms: 140.0 }
+  qwen32b-128k: { ttft_ms: 8250.0, tpot_ms: 160.0 }
+
+profiles:
+  qwen32b-32k:
+    context: 32K
+    cached_prefix_tokens: 31616
+    suffix_tokens: 1024
+    gen_tokens: 128
+    max_model_len: 40960
+    yarn: null
+  qwen32b-64k:
+    context: 64K
+    cached_prefix_tokens: 64384
+    suffix_tokens: 1024
+    gen_tokens: 128
+    max_model_len: 65536
+    yarn: 2
+  qwen32b-128k:
+    context: 128K
+    cached_prefix_tokens: 129920
+    suffix_tokens: 1024
+    gen_tokens: 128
+    max_model_len: 131072
+    yarn: 4
+
+loads:
+  moderate: { rps: 0.15 }
+
+anchors:
+  decode: { count: 2, gen_tokens: 256, lead_s: 10.0 }
+  prefill: { uncached_tokens: 2048, lead_s: 0.0 }
+
+fault:
+  kind: failed_get
+  block_size_tokens: 128
+  tail_distances_tokens: [128, 256, 512, 1024, 2048, 4096, 8192]
+
+arms:
+  R: { policy: recompute, fault: true }
+  HR: { policy: repair, fault: true }
+
+matrix:
+  break_even:
+    contexts: [qwen32b-32k, qwen32b-64k, qwen32b-128k]
+    load: moderate
+    arms: [R, HR]
+    hole: tail
+
+output:
+  dir: runs/exp3
+  keep_raw: true
+  summary: summary.json

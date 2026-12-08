@@ -1,0 +1,124 @@
+# Experiment 2 — qualification scenarios.
+# Mirrors the E2 real-model evidence defaults: TP=2, 32K context, 500 requests per scenario,
+# 20,000 registered keys and SSD offload enabled. The E2 baseline was DOCUMENTED BLOCKED
+# (-800 TRANSFER_FAIL on PUT and teardown #6008); this config is the repeatable plan, not a
+# claim that the blocker is fixed.
+name: exp2-qualification
+kind: exp2
+description: Clean read, failed GET with retained blocks, ambiguous fallback and disjoint-span checks.
+
+backend:
+  kind: asyncllm
+  model: ${HOLEMISS_MODEL:-Qwen/Qwen3-32B}
+  tokenizer: ${HOLEMISS_MODEL:-Qwen/Qwen3-32B}
+  tensor_parallel_size: 2
+  max_model_len: 32768
+  gpu_memory_utilization: 0.9
+  max_num_seqs: 8
+  max_num_batched_tokens: 8192
+  layout: LBNHC
+  graph_mode: FULL
+  graph_config: smallbucket
+  async_scheduling: false
+  load_async: false
+  kv_connector: AscendStoreConnector
+  mooncake:
+    protocol: ascend
+    segment: 6GB
+    ssd_offload: true
+    ssd_path: ${HOLEMISS_SSD_PATH:-}
+  engine_args: {}
+  fault:
+    kind: external_dir
+    directory: ${HOLEMISS_FAULT_DIR:-.holemiss/faults}
+    ack_timeout_s: 30
+
+window:
+  warmup_windows: 1
+  measured_windows: 1
+  arrival_span_s: 55.0
+  t_x_s: 40.0
+  fault_lead_s: 1.0
+  drain_timeout_s: 900.0
+  seed: 20261202
+
+slo:
+  qwen32b-32k: { ttft_ms: 3600.0, tpot_ms: 135.0 }
+
+profiles:
+  qwen32b-32k:
+    context: 32K
+    cached_prefix_tokens: 31616
+    suffix_tokens: 1024
+    gen_tokens: 128
+    max_model_len: 40960
+    yarn: null
+
+loads:
+  clean: { rps: 0.15 }
+
+anchors:
+  decode: { count: 0, gen_tokens: 256, lead_s: 10.0 }
+  prefill: { uncached_tokens: 0, lead_s: 0.0 }
+
+fault:
+  kind: failed_get
+  block_size_tokens: 128
+  default_hole: mid
+  holes:
+    qwen32b-32k:
+      mid: [123]
+
+arms:
+  R: { policy: recompute, fault: true }
+  HR: { policy: repair, fault: true }
+
+qualification:
+  requests_per_scenario: 500
+  keys_registered: 20000
+  promotion: false
+  scenarios:
+    - name: clean_read
+      fault: false
+      policy: repair
+      expect: external_hit
+    - name: failed_get_retained
+      fault: true
+      policy: repair
+      expect: repair_or_recompute
+    - name: ambiguous_fallback
+      fault: true
+      policy: recompute
+      ambiguous: true
+      expect: recompute
+    - name: disjoint_two_regions
+      fault: true
+      policy: repair
+      hole: disjoint
+      expect: repair_or_recompute
+  token_equivalence:
+    enabled: true
+    reference: clean_read
+    compare: token_ids
+  evidence_fields:
+    - request_id
+    - load_attempt
+    - rank
+    - block_id
+    - expected_bytes
+    - delivered_bytes
+    - writer_finished
+    - retained_blocks
+    - outcome
+
+matrix:
+  main:
+    contexts: [qwen32b-32k]
+    loads: [clean]
+    arms: [HR]
+    hole: mid
+
+output:
+  dir: runs/exp2
+  keep_raw: true
+  summary: summary.json
