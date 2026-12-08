@@ -30,6 +30,8 @@ analyze_run() ──> summary.json, cells.csv, windows.csv, SUMMARY.md
 | `fault.py` | Portable arm/ack contract; mock no-op and external-dir controller. |
 | `metrics.py` | TTFT/TPOT, joint SLO, cohorts, goodput A/B, ITL. |
 | `analysis.py` | Aggregation and CSV/JSON/Markdown reports; break-even report. |
+| `canonical.py` | Canonical Experiment-1 frames from a run or frozen dataset. |
+| `figures.py` | Six Ascend RFC figures (Matplotlib) from canonical frames. |
 | `backends/` | mock (CPU), asyncllm (measured), http (portable). |
 | `qualification.py` | Experiment 2 scenario loop and token-equality bookkeeping. |
 

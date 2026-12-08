@@ -16,6 +16,7 @@ The full protocol and reference values are in [../../docs/experiment-1.md](../..
 # CPU smoke of the pipeline (mock; not evidence)
 BACKEND=mock ./run.sh --matrix main --limit 4 --out runs/exp1-smoke
 ./analyze.sh runs/exp1-smoke
+holemiss-bench figures --input runs/exp1-smoke --out figures/exp1-smoke
 
 # Full real campaign
 BACKEND=asyncllm ./run.sh --matrix all --out runs/exp1

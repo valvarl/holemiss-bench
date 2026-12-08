@@ -1,4 +1,4 @@
-.PHONY: install test plan smoke exp1-smoke exp2-smoke exp3-smoke clean
+.PHONY: install test plan smoke exp1-smoke exp2-smoke exp3-smoke figures figures-smoke clean
 
 install:
 	pip install -e ".[dev]"
@@ -24,5 +24,11 @@ exp3-smoke:
 	BACKEND=mock ./experiments/exp3-break-even/run.sh --quick --out runs/exp3-smoke
 	./experiments/exp3-break-even/analyze.sh runs/exp3-smoke
 
+figures:
+	python3 -m holemiss_bench figures --input $(or $(RUN),tests/data/frozen-exp1) --out $(or $(OUT),figures)
+
+figures-smoke:
+	python3 -m holemiss_bench figures --input tests/data/frozen-exp1 --out figures/frozen-exp1
+
 clean:
-	rm -rf runs .pytest_cache .ruff_cache
+	rm -rf runs figures .pytest_cache .ruff_cache

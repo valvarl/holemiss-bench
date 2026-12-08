@@ -12,6 +12,7 @@ build/
 # Benchmark outputs (large, machine-specific)
 runs/
 results/
+figures/
 *.jsonl
 *.log
 .holemiss/

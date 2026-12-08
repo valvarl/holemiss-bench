@@ -79,6 +79,19 @@ def cmd_qualify(args) -> int:
     return 0
 
 
+def cmd_figures(args) -> int:
+    try:
+        from .figures import generate
+
+        manifest = generate(args.input, args.out)
+    except ImportError as exc:
+        print("error: figures require matplotlib, pandas and numpy: pip install 'holemiss-bench[plot]' (%s)" % exc, file=sys.stderr)
+        return 2
+    print(json.dumps(manifest["computed"], indent=2, sort_keys=True))
+    print("wrote 6 figures to %s" % args.out)
+    return 0
+
+
 def cmd_analyze(args) -> int:
     summary = analyze_run(args.run_dir)
     print(json.dumps(summary["counts"], indent=2))
@@ -149,6 +162,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--repeat", type=int, default=None)
     p.add_argument("--quick", action="store_true")
     p.set_defaults(func=cmd_qualify)
+
+    p = sub.add_parser("figures", help="generate the six Ascend RFC Experiment-1 figures")
+    p.add_argument("--input", required=True, help="benchmark run directory or frozen canonical dataset")
+    p.add_argument("--out", required=True, help="output directory for PNGs and figures.json")
+    p.set_defaults(func=cmd_figures)
 
     p = sub.add_parser("analyze", help="summarise a finished run directory")
     p.add_argument("run_dir")

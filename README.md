@@ -19,8 +19,8 @@ for smoke tests and CI.
 | `experiments/exp1-slo-campaign/` | Experiment 1: serving-impact campaign (TTFT, joint SLO, goodput, healthy overhead). |
 | `experiments/exp2-qualification/` | Experiment 2: correctness/qualification scenarios (clean read, retained missing span, ambiguous fallback). |
 | `experiments/exp3-break-even/` | Experiment 3: tail-distance break-even between repair and recompute. |
-| `docs/` | Protocol definitions, architecture, backend/fault contract, metric definitions, reproducibility notes. |
-| `tests/` | CPU-only unit tests; no NPU or model is required. |
+| `docs/` | Protocol definitions, architecture, backend/fault contract, metric definitions, figure reproduction, reproducibility notes. |
+| `tests/` | CPU-only unit tests; no NPU or model is required. `tests/data/frozen-exp1/` is the small published-figure regression fixture. |
 
 Each experiment directory has the same shape:
 
@@ -96,6 +96,40 @@ The defaults in `experiments/exp1-slo-campaign/config.yaml` are the measured one
 
 See [docs/experiment-1.md](docs/experiment-1.md) for the exact protocol and
 [docs/reproducibility.md](docs/reproducibility.md) for the evidence chain.
+
+## RFC figures (all six, one command)
+
+The six Ascend RFC Experiment-1 figures are generated from a benchmark run, not from
+manually pasted tables:
+
+```bash
+pip install -e ".[plot]"
+holemiss-bench figures --input runs/exp1-main --out figures/exp1
+```
+
+The command auto-detects either a benchmark run directory (`run.json` + `raw/windows.jsonl`)
+or a frozen canonical dataset. It writes:
+
+```text
+ascend-exp1-ttft.png
+ascend-exp1-slo-goodput.png
+ascend-exp1-position.png
+ascend-exp1-sensitivity.png
+ascend-exp1-itl.png
+ascend-exp1-decode-timing.png
+figures.json            # input/source hashes + the computed 128K High values
+```
+
+For regression reproduction of the published figures, the small frozen dataset is in
+`tests/data/frozen-exp1/`:
+
+```bash
+holemiss-bench figures --input tests/data/frozen-exp1 --out figures/frozen-exp1
+```
+
+That run must print the published 128K High values (R 19.195550 s, HR 2.554362 s,
+SLO 31/84 and 73/84, goodput B 0.072080 and 0.201779 req/s). The generator contains no
+copy of those numbers; they are read from the dataset or recomputed from raw requests.
 
 ## Backends
 
