@@ -23,9 +23,21 @@ def _load(args) -> dict[str, Any]:
     return load_config(args.config, overrides)
 
 
+def _select_run_cells(cfg, args, limit):
+    cells = select_cells(plan_cells(cfg), args.matrix, None)
+    for field in ("profile", "load", "arm"):
+        values = getattr(args, field, None)
+        if values:
+            cells = [cell for cell in cells if getattr(cell, field) in values]
+    cells = select_cells(cells, None, limit)
+    if not cells:
+        raise SystemExit("no cells selected; check --matrix, --profile, --load, --arm and --limit")
+    return cells
+
+
 def cmd_plan(args) -> int:
     cfg = _load(args)
-    cells = select_cells(plan_cells(cfg), args.matrix, args.limit)
+    cells = _select_run_cells(cfg, args, args.limit)
     summary = plan_summary(cfg, cells)
     if args.json:
         print(json.dumps({"summary": summary, "cells": [c.to_dict() for c in cells]}, indent=2))
@@ -47,9 +59,7 @@ def cmd_run(args) -> int:
     limit = args.limit
     if getattr(args, "quick", False) and limit is None:
         limit = 4
-    cells = select_cells(plan_cells(cfg), args.matrix, limit)
-    if not cells:
-        raise SystemExit("no cells selected")
+    cells = _select_run_cells(cfg, args, limit)
     out = os.path.abspath(args.out or cfg.get("output", {}).get("dir", "runs/out"))
     if args.check:
         from .backends import make_backend
@@ -134,10 +144,16 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--tp", type=int, default=None, help="override tensor parallel size")
         p.add_argument("--time-scale", type=float, default=None, help="mock scheduling scale")
 
+    def add_slice_filters(p):
+        p.add_argument("--profile", action="append", help="restrict to a profile key; repeat to select more")
+        p.add_argument("--load", action="append", help="restrict to a load tier; repeat to select more")
+        p.add_argument("--arm", action="append", help="restrict to an experiment arm; repeat to select more")
+
     p = sub.add_parser("plan", help="print the resolved cell plan")
     p.add_argument("experiment", nargs="?", help="optional experiment name (ignored; config identifies it)")
     add_common(p)
     p.add_argument("--matrix", default=None, help="comma-separated cell kinds (main,position,size,multiregion,break_even)")
+    add_slice_filters(p)
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_plan)
@@ -147,6 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(p)
     p.add_argument("--out", default=None)
     p.add_argument("--matrix", default=None)
+    add_slice_filters(p)
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--quick", action="store_true", help="limit to the first four cells for a smoke")
     p.add_argument("--check", action="store_true", help="validate config/backend, do not run")

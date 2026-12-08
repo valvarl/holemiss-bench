@@ -28,6 +28,25 @@ class FigureTest(unittest.TestCase):
             self.assertAlmostEqual(high["R"]["slo"], 31 / 84, places=12)
             self.assertAlmostEqual(high["HR"]["slo"], 73 / 84, places=12)
 
+    def test_faulted_only_slice_generates_all_figures(self):
+        from holemiss_bench.cli import main
+
+        config = os.path.join(ROOT, "experiments", "exp1-slo-campaign", "config.yaml")
+        with tempfile.TemporaryDirectory() as tmp:
+            run = os.path.join(tmp, "run")
+            figures = os.path.join(tmp, "figures")
+            self.assertEqual(main([
+                "run", "exp1", "--config", config, "--matrix", "main",
+                "--profile", "qwen32b-128k", "--load", "high", "--arm", "R", "--arm", "HR",
+                "--backend", "mock", "--time-scale", "0.001", "--out", run,
+            ]), 0)
+            self.assertEqual(main(["figures", "--input", run, "--out", figures]), 0)
+            with open(os.path.join(figures, "figures.json"), encoding="utf-8") as fh:
+                manifest = json.load(fh)
+            self.assertEqual(manifest["computed"]["windows"], 10)
+            self.assertEqual(set(manifest["computed"]["128k_high"]), {"R", "HR"})
+            self.assertEqual(len([name for name in os.listdir(figures) if name.endswith(".png")]), 6)
+
 
 if __name__ == "__main__":
     unittest.main()

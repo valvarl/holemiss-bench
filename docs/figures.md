@@ -60,8 +60,11 @@ produced, so the same command works for a slice and for the full matrix.
 - SLO is the frozen joint predicate (complete + TTFT limit + TPOT limit); the
   denominator is offered requests.
 - Goodput B uses the sum of observed drain-inclusive window durations.
-- ITL pools gaps between consecutive actual token emissions within each request over the
-  measured windows; p99 and max are computed over the pooled gaps.
+- ITL pools consecutive-token gaps within each request over the measured windows. The
+  runner records one timestamp per output chunk; tokens within the same chunk share that
+  timestamp. Multi-token chunks therefore contribute zero-length gaps within the chunk,
+  and the figures cannot resolve individual token times there. Check chunking before
+  comparing ITL across backends.
 - Decode timing takes consecutive-token gaps that intersect [X send, X send + 25 s] and
   keeps the full gap duration at the boundary. For each window the larger D0/D1 p95 and
   the larger D0/D1 maximum are used; the longest gap supplies start/end times.
